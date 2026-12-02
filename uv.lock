@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -444,7 +444,7 @@ docs = [
 
 [[package]]
 name = "coldfront-custom-resources"
-version = "1.6.0"
+version = "1.7.0"
 source = { directory = "coldfront-custom-resources" }
 dependencies = [
     { name = "coldfront" },
