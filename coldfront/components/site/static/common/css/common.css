@@ -112,3 +112,13 @@ body
     position: relative;
     text-align: center;
 }
+
+/* Hide raw tables until DataTables initializes (it adds the dataTable class), so the
+   unpaginated table does not flash before the paginated one replaces it. */
+.datatable {
+  visibility: hidden;
+}
+
+.datatable.dataTable {
+  visibility: visible;
+}
