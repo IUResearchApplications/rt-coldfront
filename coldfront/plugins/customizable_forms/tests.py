@@ -1,6 +1,7 @@
 from unittest import mock
 
 from coldfront_custom_resources.rules import check_user_has_account
+from coldfront_custom_resources.utils import get_username
 from django.test import TestCase
 from django.urls import reverse
 
@@ -28,12 +29,13 @@ class AllocationResourceSelectionRuleRenderingTestCase(TestCase):
         super().setUp()
         self.client.force_login(self.user)
 
-    def _get_selection_page(self, rule):
+    def _get_selection_page(self, rule, persistence_functions=None):
         """GET the selection page with the given rule registered for the test resource.
 
         The view reads its configuration from module-level dicts populated at app ready, so the
-        patches swap in one rule for the test resource and no persistence functions (which could
-        reach LDAP).
+        patches swap in one rule for the test resource and no persistence functions by default
+        (which could reach LDAP). Tests that need persisted values, e.g. the real account rule's
+        username, pass their own persistence_functions.
         """
         with (
             mock.patch(
@@ -47,7 +49,7 @@ class AllocationResourceSelectionRuleRenderingTestCase(TestCase):
             ),
             mock.patch.dict(
                 "coldfront.plugins.customizable_forms.utils.persistence_functions",
-                {},
+                persistence_functions or {},
                 clear=True,
             ),
         ):
@@ -89,7 +91,9 @@ class AllocationResourceSelectionRuleRenderingTestCase(TestCase):
         """The real missing-account rule renders the plain title wrapped in the creation-page anchor."""
 
         with mock.patch.object(Resource, "get_user_account_statuses", return_value={}):
-            response = self._get_selection_page(check_user_has_account)
+            response = self._get_selection_page(
+                check_user_has_account, persistence_functions={"username": get_username}
+            )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'href="https://access.iu.edu/Accounts/Create"')
