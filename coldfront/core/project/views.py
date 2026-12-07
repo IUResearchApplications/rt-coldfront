@@ -2860,5 +2860,4 @@ def project_review_stats(request):
     data = []
     for status_name, count in project_status_counts.items():
         data.append({"name": status_name, "total": count})
-        print(data)
     return JsonResponse({"data": data})
