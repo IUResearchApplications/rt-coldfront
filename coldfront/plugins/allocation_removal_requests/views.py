@@ -43,10 +43,7 @@ class AllocationRemovalRequestView(LoginRequiredMixin, UserPassesTestMixin, Temp
             return super().dispatch(request, *args, **kwargs)
 
         allocation_obj = get_object_or_404(Allocation, pk=self.kwargs.get("pk"))
-        if allocation_obj.status.name not in [
-            "Active",
-            "Billing Information Submitted",
-        ]:
+        if allocation_obj.status.name not in ["Active", "Billing Information Submitted", "Expired"]:
             messages.error(request, f'Cannot remove an allocation with status "{allocation_obj.status}"')
             return HttpResponseRedirect(reverse("allocation-detail", kwargs={"pk": allocation_obj.pk}))
 
@@ -96,7 +93,11 @@ class AllocationRemovalRequestView(LoginRequiredMixin, UserPassesTestMixin, Temp
             "Allocation Removal Request",
             "allocation_removal_requests/new_allocation_removal_request.txt",
             url_path=reverse("allocation_removal_requests:allocation-removal-request-list"),
-            addtl_context={"requestor": self.request.user, "project": allocation_obj.project},
+            addtl_context={
+                "requestor": self.request.user,
+                "project": allocation_obj.project,
+                "info": allocation_obj.get_identifiers,
+            },
         )
         allocation_removal_request.send(
             sender=self.__class__, allocation_removal_request_pk=allocation_removal_request_obj.pk
@@ -130,7 +131,12 @@ class AllocationRemoveView(LoginRequiredMixin, UserPassesTestMixin, TemplateView
             return super().dispatch(request, *args, **kwargs)
 
         allocation_obj = get_object_or_404(Allocation, pk=self.kwargs.get("pk"))
-        if allocation_obj.status.name not in ["Active", "Billing Information Submitted", "Removal Requested"]:
+        if allocation_obj.status.name not in [
+            "Active",
+            "Billing Information Submitted",
+            "Removal Requested",
+            "Expired",
+        ]:
             messages.error(request, f'Cannot remove an allocation with status "{allocation_obj.status}"')
             return HttpResponseRedirect(reverse("allocation-detail", kwargs={"pk": allocation_obj.pk}))
 

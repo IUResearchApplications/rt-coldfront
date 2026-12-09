@@ -1009,7 +1009,7 @@ class ProjectAddUsersSearchResultsView(LoginRequiredMixin, UserPassesTestMixin, 
 
         status_list = ["Active", "New", "Renewal Requested", "Billing Information Submitted"]
         allocations = project_obj.allocation_set.filter(status__name__in=status_list, is_locked=False).exclude(
-            resources__name__in=["Geode-Project", "ResDB Account"]
+            resources__name__in=["ResDB Account", "Geode-Project", "REALLMS Service Account"]
         )
         initial_data = self.get_initial_data(allocations)
         allocation_formset = formset_factory(
@@ -2860,5 +2860,4 @@ def project_review_stats(request):
     data = []
     for status_name, count in project_status_counts.items():
         data.append({"name": status_name, "total": count})
-        print(data)
     return JsonResponse({"data": data})

@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "coldfront"
-version = "1.1.9"
-requires-python = ">=3.10"
+version = "1.1.10"
+requires-python = ">=3.12"
 authors = [
     { name = "Andrew E. Bruno" },
     { name = "Dori Sajdak" },
@@ -18,12 +18,12 @@ license-files = ["LICENSES/*.txt"]
 keywords = ["high-performance-computing", "resource-allocation"]
 classifiers = [
     'Programming Language :: Python :: 3',
-    'Framework :: Django :: 4.2',
+    'Framework :: Django',
     'Topic :: Scientific/Engineering',
     'Topic :: System :: Systems Administration',
-    'Topic :: Internet :: WWW/HTTP :: WSGI :: Application',
 ]
 dependencies = [
+    "bibtexparser>=2.0.1",
     "crispy-bootstrap5>=2025.6",
     "django>5.2,<6",
     "django-crispy-forms>=2.3",
@@ -90,8 +90,9 @@ ccr = [
 ]
 otel = [
     "opentelemetry-instrumentation-django>=0.66b0",
+    "opentelemetry-instrumentation-logging>=0.66b0",
     "opentelemetry-instrumentation-dbapi>=0.66b0",
-    "opentelemetry-instrumentation-redis>=0.66b0",
+    "opentelemetry-instrumentation-requests>=0.66b0",
     "opentelemetry-sdk>=1.45.0",
     "opentelemetry-exporter-otlp-proto-http>=1.45.0",
 ]
@@ -125,7 +126,7 @@ publish-url = "https://test.pypi.org/legacy/"
 explicit = true
 
 [tool.uv]
-required-version = ">=0.9.13" # Make sure this version matches what is in the Dockerfile
+required-version = ">=0.13.9" # Make sure this version matches what is in the Dockerfile
 
 [tool.uv.sources]
 coldfront-custom-resources = { path = "./coldfront-custom-resources" }

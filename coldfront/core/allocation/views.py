@@ -851,7 +851,7 @@ class AllocationAddUsersView(LoginRequiredMixin, UserPassesTestMixin, TemplateVi
             "Paid",
         ]:
             message = f"You cannot add users to an allocation with status {allocation_obj.status.name}."
-        elif allocation_obj.get_parent_resource.name in ["Geode-Project", "ResDB Account"]:
+        elif allocation_obj.get_parent_resource.name in ["ResDB Account", "Geode-Project", "REALLMS Service Account"]:
             message = f"You cannot add users to a {allocation_obj.get_parent_resource.name} allocation."
         if message:
             messages.error(request, message)
@@ -1012,7 +1012,7 @@ class AllocationRemoveUsersView(LoginRequiredMixin, UserPassesTestMixin, Templat
             "Renewal Requested",
         ]:
             message = f"You cannot remove users from a allocation with status {allocation_obj.status.name}."
-        elif allocation_obj.get_parent_resource.name in ["Geode-Project", "ResDB Account"]:
+        elif allocation_obj.get_parent_resource.name in ["ResDB Account", "Geode-Project", "REALLMS Service Account"]:
             message = f"You cannot remove users from a {allocation_obj.get_parent_resource.name} allocation."
         if message:
             messages.error(request, message)
@@ -2011,6 +2011,12 @@ class AllocationChangeDetailView(LoginRequiredMixin, UserPassesTestMixin, FormVi
                 f"Admin {request.user.username} denied a {allocation_obj.get_parent_resource.name} "
                 f"allocation change request (allocation pk={allocation_obj.pk})"
             )
+            return HttpResponseRedirect(reverse("allocation-change-detail", kwargs={"pk": pk}))
+
+        if action == "update" and allocation_change_obj.status.name != "Pending":
+            allocation_change_obj.notes = notes
+            allocation_change_obj.save()
+            messages.success(request, "Allocation change request updated!")
             return HttpResponseRedirect(reverse("allocation-change-detail", kwargs={"pk": pk}))
 
         if not allocation_change_form.is_valid() or (allocation_attributes_to_change and not formset.is_valid()):

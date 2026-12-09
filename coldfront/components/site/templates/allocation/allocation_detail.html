@@ -21,9 +21,13 @@ Allocation Detail
   </div>
 {% endif %}
 
-<div class="mb-3">
+<div class="d-flex justify-content-between align-items-center">
   <h1>Allocation Detail</h1>
-  <hr>
+  {% if 'storage/slate_project/slate_project_usage_btn.html'|template_exists %}
+    {% if request.user.pk == allocation.project.pi_id %}
+      {% include 'storage/slate_project/slate_project_usage_btn.html' %}
+    {% endif %}
+  {% endif %}
 </div>
 
 {% if form.non_field_errors %}
@@ -47,7 +51,7 @@ Allocation Detail
         </a>
       {% endif %}
       {% if 'allocation_removal_requests/allocation_removal_request_links.html'|template_exists %}
-        {% if allocation.status.name in 'Active, Billing Information Submitted' and allocation.get_parent_resource.name in ALLOCATION_REMOVAL_REQUESTS_ALLOWED %}
+        {% if allocation.status.name in 'Active, Billing Information Submitted, Expired' and allocation.get_parent_resource.name in ALLOCATION_REMOVAL_REQUESTS_ALLOWED %}
           {% include 'allocation_removal_requests/allocation_removal_request_links.html' %}
         {% endif %}
       {% endif %}
@@ -55,7 +59,7 @@ Allocation Detail
   </div>
   <div class="card-body">
     {% if not allocation.status.name in 'Denied, Expired, Renewal Denied, Removed, Revoked' and is_allowed_to_update_project %}
-      {% if not allocation.get_parent_resource.name in 'Geode-Project, ResDB Account' %}
+      {% if not allocation.get_parent_resource.name in 'ResDB Account, Geode-Project, REALLMS Service Account' %}
         <a class="btn btn-success" href="{% url 'allocation-add-users' allocation.pk %}" aria-label="Add users to this allocation">
           <i class="fas fa-user-plus" aria-hidden="true"></i> Add Users
         </a>
@@ -246,7 +250,11 @@ Allocation Detail
 </div>
 
 {% if allocation.get_parent_resource.name in 'REALLMS API, REALLMS Commercial API' %}
-  {% include "service/reallms_api/reallms_api_key_div.html" %}
+  {% include "service/reallms/reallms_api_key_div.html" %}
+{% endif %}
+
+{% if allocation.get_parent_resource.name == 'REALLMS Service Account' and request.user.pk == allocation.project.pi_id %}
+  {% include "service/reallms/reallms_service_account_key_div.html" %}
 {% endif %}
 
 {% if eulas %}
@@ -412,19 +420,16 @@ Allocation Detail
     <span class="badge text-bg-secondary">{{allocation_users.count}}</span>
     <div class="float-end">
       {% if is_allowed_to_update_project and not allocation.status.name in 'Denied, Expired, Renewal Denied, Removed, Revoked' %}
-        {% if not allocation.get_parent_resource.name in 'Geode-Project, ResDB Account' %}
+        {% if not allocation.get_parent_resource.name in 'ResDB Account, Geode-Project, REALLMS Service Account' %}
           <a class="btn btn-success" href="{% url 'allocation-add-users' allocation.pk %}">
             <i class="fas fa-user-plus" aria-hidden="true"></i> Add Users
           </a>
           <a class="btn btn-danger" href="{% url 'allocation-remove-users' allocation.pk %}">
             <i class="fas fa-user-times" aria-hidden="true"></i> Remove Users
           </a>
-        {% elif allocation.get_parent_resource.name == 'Geode-Project' %}
-          <div class="alert alert-warning mb-0" role="alert">
-            Membership management for this allocation is handled via AD groups.
-          </div>
         {% else %}
-          <div class="alert alert-warning mb-0" role="alert">
+          <div class="alert alert-warning mb-0 pb-1 pt-1" role="alert">
+            <i class="fas fa-info-circle" aria-hidden="true"></i>
             Membership management is not permitted for this resource.
           </div>
         {% endif %}

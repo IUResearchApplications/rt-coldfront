@@ -179,6 +179,7 @@ class AllocationAddUserForm(forms.Form):
 
         if disable_selected:
             self.fields["selected"].disabled = True
+            self.fields["role"].disabled = True
 
     def clean(self):
         cleaned_data = super().clean()
