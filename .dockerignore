@@ -37,6 +37,6 @@ docs/
 *.log
 .ruff_cache
 env/
-maintenance_mode.txt
+maintenance_mode.on
 coldfront/components/site/static/images/
 **/pyrefly.toml
