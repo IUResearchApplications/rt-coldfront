@@ -444,7 +444,7 @@ docs = [
 
 [[package]]
 name = "coldfront-custom-resources"
-version = "1.7.2"
+version = "1.7.3"
 source = { directory = "coldfront-custom-resources" }
 dependencies = [
     { name = "coldfront" },
