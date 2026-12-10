@@ -79,9 +79,6 @@ mysql = [
 pg = [
     "psycopg2>=2.9.10",
 ]
-cas = [
-    "django-cas-ng>=5.1.1",
-]
 aa = [
     "oracledb>=4.0.1",
 ]

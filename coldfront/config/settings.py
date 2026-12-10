@@ -30,7 +30,6 @@ plugin_configs = {
     "PLUGIN_API": "plugins/api.py",
     "PLUGIN_AUTO_COMPUTE_ALLOCATION": "plugins/auto_compute_allocation.py",
     "PLUGIN_PROJECT_OPENLDAP": "plugins/project_openldap.py",
-    "PLUGIN_CAS": "plugins/cas_login.py",
     "PLUGIN_ACADEMIC_ANALYTICS": "plugins/academic_analytics.py",
     "PLUGIN_ADVANCED_SEARCH": "plugins/advanced_search.py",
     "PLUGIN_MAINTENANCE_MODE": "plugins/maintenance_mode.py",

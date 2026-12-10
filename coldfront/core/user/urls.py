@@ -28,23 +28,15 @@ urlpatterns = [
 ]
 
 
-if ENV.bool("PLUGIN_CAS", default=True):
-    import django_cas_ng.views
-
-    urlpatterns += [
-        path("login", django_cas_ng.views.LoginView.as_view(), name="login"),
-        path("logout", django_cas_ng.views.LogoutView.as_view(), name="logout"),
-    ]
-else:
-    urlpatterns += [
-        path(
-            "login",
-            LoginView.as_view(
-                template_name="user/login.html",
-                extra_context={"EXTRA_APPS": EXTRA_APPS},
-                redirect_authenticated_user=True,
-            ),
-            name="login",
+urlpatterns += [
+    path(
+        "login",
+        LoginView.as_view(
+            template_name="user/login.html",
+            extra_context={"EXTRA_APPS": EXTRA_APPS},
+            redirect_authenticated_user=True,
         ),
-        path("logout", user_views.HtmxLogoutView.as_view(), name="logout"),
-    ]
+        name="login",
+    ),
+    path("logout", user_views.HtmxLogoutView.as_view(), name="logout"),
+]
