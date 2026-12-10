@@ -57,13 +57,26 @@ Move Allocation
             <p><strong>Resource:</strong> {{ allocation.get_parent_resource.name }}</p>
             <p><strong>Status:</strong> {{ allocation.status }}</p>
             <p><strong>End Date:</strong> {{ allocation.end_date }}</p>
-            <div>
-              <strong>Users:</strong>
-              <ul>
-                {% for user in allocation_users %}
-                <li>{{ user.user.first_name }}, {{ user.user.last_name}} ({{ user.user.username }})</li>
-                {% endfor %}
-              </ul>
+            <div class="table-responsive mb-3 border rounded-3">
+              <table class="table table-sm table-bordered mb-0 datatable">
+                <caption class="pb-0">List of users in allocation</caption>
+                <thead>
+                  <tr class="table-light">
+                    <th>First Name</th>
+                    <th>Last Name</th>
+                    <th>Username</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for user in allocation_users %}
+                    <tr>
+                      <td>{{ user.user.first_name }}</td>
+                      <td>{{ user.user.last_name}}</td>
+                      <td>{{ user.user.username }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
             <div class="card">
               <div class="card-header">
@@ -116,7 +129,6 @@ Move Allocation
                 {{ form.destination_project }}
                 <button id="id_search_project" class="btn btn-outline-secondary" type="button">Search</button>
               </div>
-              
             </div>
           </div>
         </div>
