@@ -16,9 +16,7 @@ import { getCookie } from './util';
 import jQuery from 'jquery';
 
 Object.assign(window, {
-  getCookie: function (name: string) {
-    getCookie(name);
-  },
+  getCookie,
   $: jQuery,
   jQuery,
   bootstrap: { Modal, Popover },
