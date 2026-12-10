@@ -4,30 +4,21 @@
 
 import DataTable from 'datatables.net-bs5';
 
-export function initDataTable(): void {
-  const dtables = document.querySelectorAll<HTMLDivElement>(
-    'div.table-responsive > table.datatable'
+function createDataTables(selector: string, pageLength: number): void {
+  const tables = document.querySelectorAll<HTMLTableElement>(
+    `div.table-responsive > ${selector}`
   );
-  for (const element of dtables) {
-    if (element !== null) {
-      new DataTable(element, {
-        pageLength: 10,
-        orderClasses: false,
-        order: [[1, 'desc']],
-      });
-    }
+  for (const table of tables) {
+    new DataTable(table, {
+      pageLength,
+      orderClasses: false,
+      order: [[1, 'desc']],
+      retrieve: true,
+    });
   }
+}
 
-  const dtablesLong = document.querySelectorAll<HTMLDivElement>(
-    'div.table-responsive > table.datatable-long'
-  );
-  for (const element of dtablesLong) {
-    if (element !== null) {
-      new DataTable(element, {
-        pageLength: 50,
-        orderClasses: false,
-        order: [[1, 'desc']],
-      });
-    }
-  }
+export function initDataTable(): void {
+  createDataTables('table.datatable', 10);
+  createDataTables('table.datatable-long', 50);
 }
