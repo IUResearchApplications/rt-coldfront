@@ -28,7 +28,9 @@ class OtelConfig(AppConfig):
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         from opentelemetry.instrumentation.logging import LoggingInstrumentor
         from opentelemetry.sdk.metrics import MeterProvider
+        from opentelemetry.sdk.metrics._internal.aggregation import ExplicitBucketHistogramAggregation
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+        from opentelemetry.sdk.metrics.view import View
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -54,8 +56,28 @@ class OtelConfig(AppConfig):
                 ),
             )
         )
+        # Both duration instruments record seconds. The SDK's default histogram
+        # boundaries (0, 5, 10, ..., 10000) are millisecond-scale, so every
+        # sub-second duration collapses into the <=5s bucket and
+        # histogram_quantile() returns a constant interpolation of that bucket.
+        views = [
+            View(
+                instrument_name="coldfront.view.request.duration",
+                aggregation=ExplicitBucketHistogramAggregation(
+                    boundaries=(0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0)
+                ),
+            ),
+            View(
+                instrument_name="coldfront.ldap.operation.duration",
+                aggregation=ExplicitBucketHistogramAggregation(
+                    boundaries=(0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0)
+                ),
+            ),
+        ]
         metrics.set_meter_provider(
-            MeterProvider(resource=resource, metric_readers=[PeriodicExportingMetricReader(OTLPMetricExporter())])
+            MeterProvider(
+                resource=resource, metric_readers=[PeriodicExportingMetricReader(OTLPMetricExporter())], views=views
+            )
         )
 
     def _instrument_web(self):
