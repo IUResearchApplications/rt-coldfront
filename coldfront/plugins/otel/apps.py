@@ -192,11 +192,6 @@ class OtelConfig(AppConfig):
         post_execute_in_worker.connect(_on_post_execute, dispatch_uid="otel.djangoq.post_execute", weak=False)
 
     def _instrument_db_connections(self):
-        from django.db.backends.signals import connection_created
+        from coldfront.plugins.otel.metrics import track_db_connections
 
-        from coldfront.plugins.otel.metrics import db_connections_created
-
-        def _on_connection_created(sender, connection, **kwargs):
-            db_connections_created.add(1, {"db.alias": connection.alias})
-
-        connection_created.connect(_on_connection_created, dispatch_uid="otel.db.connection_created", weak=False)
+        track_db_connections()
