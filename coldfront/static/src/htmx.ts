@@ -4,7 +4,7 @@
 
 import { initDataTable } from './dataTable';
 
-function initDepedencies(): void {
+function initDependencies(): void {
   initDataTable();
 }
 
@@ -13,5 +13,5 @@ function initDepedencies(): void {
  * elements.
  */
 export function initHtmx(): void {
-  document.addEventListener('htmx:afterSettle', initDepedencies);
+  document.addEventListener('htmx:afterSettle', initDependencies);
 }
