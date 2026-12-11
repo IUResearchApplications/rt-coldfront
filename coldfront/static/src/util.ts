@@ -4,13 +4,13 @@
 
 export function getCookie(name: string) {
   let cookieValue = '';
-  if (document.cookie && document.cookie != '') {
+  if (document.cookie && document.cookie !== '') {
     const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
+    for (const cookie of cookies) {
+      const trimmed = cookie.trim();
       // Does this cookie string begin with the name we want?
-      if (cookie.substring(0, name.length + 1) == name + '=') {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+      if (trimmed.substring(0, name.length + 1) === name + '=') {
+        cookieValue = decodeURIComponent(trimmed.substring(name.length + 1));
         break;
       }
     }
@@ -19,17 +19,13 @@ export function getCookie(name: string) {
 }
 
 /**
- * Generator that yields HTML elements by CSS query selector
+ * Returns all HTML elements matching the given CSS query selector
  * @param query - CSS query selector string
  * @param container - Optional container to search within (defaults to document)
- * @yields HTMLElement - HTML elements (never null)
  */
-export function* getElementsByQueryGenerator(
+export function getElementsByQuery(
   query: string,
   container: Document | HTMLElement = document
-): Generator<HTMLElement, void, undefined> {
-  const elements = container.querySelectorAll(query);
-  for (let i = 0; i < elements.length; i++) {
-    yield elements[i] as HTMLElement;
-  }
+): NodeListOf<HTMLElement> {
+  return container.querySelectorAll<HTMLElement>(query);
 }
