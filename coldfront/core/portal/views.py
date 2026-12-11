@@ -4,6 +4,7 @@
 
 import datetime
 from collections import Counter
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.humanize.templatetags.humanize import intcomma
@@ -11,9 +12,10 @@ from django.db.models import FloatField, Q, Sum
 from django.db.models.functions import Cast
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.cache import cache_page
 
-from coldfront.core.allocation.models import Allocation, AllocationUser
+from coldfront.core.allocation.models import Allocation, AllocationStatusChoice, AllocationUser
 from coldfront.core.allocation.utils import parent_resources_prefetch
 from coldfront.core.grant.models import Grant
 from coldfront.core.portal.utils import (
@@ -216,10 +218,32 @@ def allocation_summary(request):
 
 
 def allocation_by_status(request):
+    statuses = {status.name: status for status in AllocationStatusChoice.objects.all()}
+
+    def allocation_list_url(status_name):
+        """Link to the allocation list filtered by status, for chart drill-down."""
+        status = statuses.get(status_name)
+        if status is None:
+            return None
+        query = urlencode({"status": status.pk, "show_all_allocations": "on"})
+        return f"{reverse('allocation-list')}?{query}"
+
     data = [
-        {"name": "Active", "total": Allocation.objects.filter(status__name="Active").count()},
-        {"name": "New", "total": Allocation.objects.filter(status__name="New").count()},
-        {"name": "Renewal Requested", "total": Allocation.objects.filter(status__name="Renewal Requested").count()},
+        {
+            "name": "Active",
+            "total": Allocation.objects.filter(status__name="Active").count(),
+            "url": allocation_list_url("Active"),
+        },
+        {
+            "name": "New",
+            "total": Allocation.objects.filter(status__name="New").count(),
+            "url": allocation_list_url("New"),
+        },
+        {
+            "name": "Renewal Requested",
+            "total": Allocation.objects.filter(status__name="Renewal Requested").count(),
+            "url": allocation_list_url("Renewal Requested"),
+        },
     ]
 
     now = datetime.datetime.now()
@@ -228,6 +252,7 @@ def allocation_by_status(request):
         {
             "name": "Expired",
             "total": Allocation.objects.filter(status__name="Expired", end_date__gte=start_time).count(),
+            "url": allocation_list_url("Expired"),
         }
     )
 

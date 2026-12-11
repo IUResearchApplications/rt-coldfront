@@ -14,6 +14,7 @@ function createGrantChart(
   canvas: HTMLCanvasElement,
   chartData: ChartData
 ): void {
+  const borderColor = ColorPalette.PRIMARY.map((color) => color + '80');
   new Chart(canvas, {
     type: 'doughnut',
     data: {
@@ -22,8 +23,10 @@ function createGrantChart(
         {
           data: chartData.data.map((row: ChartDataItem) => row.total),
           backgroundColor: ColorPalette.PRIMARY,
-          borderColor: ColorPalette.PRIMARY.map((color) => color + '80'),
+          borderColor: borderColor,
           borderWidth: 1,
+          hoverBackgroundColor: ColorPalette.PRIMARY,
+          hoverBorderColor: borderColor,
         },
       ],
     },

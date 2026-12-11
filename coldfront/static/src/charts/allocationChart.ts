@@ -18,6 +18,7 @@ function createAllocationChart(
     title: 'Allocations',
     labels: chartData.data.map((row: ChartDataItem) => row.name),
     values: chartData.data.map((row: ChartDataItem) => row.total),
+    urls: chartData.data.map((row: ChartDataItem) => row.url),
     backgroundColors: ColorPalette.PRIMARY,
     radius: '75%',
   });

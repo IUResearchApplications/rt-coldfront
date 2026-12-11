@@ -5,6 +5,7 @@
 export type ChartDataItem = {
   name: string;
   total: number;
+  url?: string | null;
 };
 
 export interface ChartData {
