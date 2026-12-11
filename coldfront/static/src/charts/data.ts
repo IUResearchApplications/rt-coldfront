@@ -45,7 +45,7 @@ export function renderChart(
         chartFunc(canvas, data);
       })
       .catch((error: unknown) => {
-        console.log('Error loading chart data: ' + error);
+        console.error('Error loading chart data: ' + error);
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.fillStyle = 'red';
