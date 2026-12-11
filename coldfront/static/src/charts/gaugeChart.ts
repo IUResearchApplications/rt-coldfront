@@ -10,17 +10,15 @@ export function initGaugeChart(): void {
     'div.chart-container > canvas.gauge-chart'
   );
   for (const element of gauges) {
-    if (element !== null) {
-      const used = Number(element?.getAttribute('data-used') || 0);
-      let total = Number(element?.getAttribute('data-total') || 0) - used;
-      const title = String(element?.getAttribute('data-title') || '');
+    const used = Number(element.getAttribute('data-used') || 0);
+    let total = Number(element.getAttribute('data-total') || 0) - used;
+    const title = String(element.getAttribute('data-title') || '');
 
-      if (total < 0) {
-        total = 0;
-      }
-
-      createGaugeChart(element, title, used, total);
+    if (total < 0) {
+      total = 0;
     }
+
+    createGaugeChart(element, title, used, total);
   }
 }
 
