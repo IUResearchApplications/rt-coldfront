@@ -219,6 +219,9 @@ Project Review List
         </button>
       </div>
       <div class="modal-body"></div>
+      <div class="modal-footer">
+        <strong>PI: <span id="id_pi"></span></strong>
+      </div>
     </div>
   </div>
 </div>
@@ -257,6 +260,7 @@ Project Review List
       var pi = link.data('pi');
       var pk = link.data('pk');
       var eligible = link.data('eligible');
+      $('#id_pi').text(pi)
       if (eligible === 'False') {
         $('#id_ineligible_modal').show();
       } else {
