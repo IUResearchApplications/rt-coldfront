@@ -28,7 +28,7 @@ export function initForm(): void {
 
     $("input[name^='" + prefix + "']").on('click', function () {
       const id = $(this).attr('id');
-      if (id != selectAllId) {
+      if (id !== selectAllId) {
         $('#' + selectAllId).prop('checked', false);
       }
     });
@@ -39,8 +39,5 @@ function resetForm($form: JQuery) {
   $form
     .find('input:text, input:password, input:file, select, textarea')
     .val('');
-  $form
-    .find('input:radio, input:checkbox')
-    .prop('checked', false)
-    .prop('selected', false);
+  $form.find('input:radio, input:checkbox').prop('checked', false);
 }
