@@ -1,27 +1,16 @@
 import { Collapse, Tooltip, Popover } from 'bootstrap';
-import { getElementsByQueryGenerator } from './util';
+void Collapse;
+import { getElementsByQuery } from './util';
 
 export function initTooltips() {
-  for (const tooltip of getElementsByQueryGenerator(
-    '[data-bs-toggle="tooltip"]'
-  )) {
+  for (const tooltip of getElementsByQuery('[data-bs-toggle="tooltip"]')) {
     new Tooltip(tooltip, { container: 'body' });
   }
 }
 
 export function initPopovers() {
-  for (const popover of getElementsByQueryGenerator(
-    '[data-bs-toggle="popover"]'
-  )) {
+  for (const popover of getElementsByQuery('[data-bs-toggle="popover"]')) {
     new Popover(popover);
-  }
-}
-
-export function initCollapse() {
-  for (const collapse of getElementsByQueryGenerator(
-    '[data-bs-toggle="collapse"]'
-  )) {
-    new Collapse(collapse);
   }
 }
 
