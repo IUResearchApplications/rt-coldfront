@@ -30,7 +30,6 @@
     "@fortawesome/fontawesome-free": "^7.1.0",
     "bootstrap": "^5.3.8",
     "chart.js": "^4.5.1",
-    "datatables.net": "^2.3.5",
     "datatables.net-bs5": "^2.3.5",
     "flatpickr": "^4.6.13",
     "htmx.org": "^2.0.8",
