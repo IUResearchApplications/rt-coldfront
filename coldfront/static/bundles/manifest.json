@@ -1,8 +1,4 @@
 {
-  "../node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2": {
-    "file": "fa-brands-400.woff2",
-    "src": "../node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2"
-  },
   "../node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2": {
     "file": "fa-regular-400.woff2",
     "src": "../node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2"
@@ -21,7 +17,6 @@
     ],
     "assets": [
       "fa-solid-900.woff2",
-      "fa-brands-400.woff2",
       "fa-regular-400.woff2"
     ]
   }
