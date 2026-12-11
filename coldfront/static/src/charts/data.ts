@@ -34,42 +34,37 @@ export function renderChart(
   id: string,
   chartFunc: (canvas: HTMLCanvasElement, data: ChartData) => void
 ): void {
-  const canvas = document.getElementById(id) as HTMLCanvasElement;
-  if (canvas !== null) {
-    const url = canvas.getAttribute('data-url');
-    if (url == null) {
-      return;
-    }
-    fetchChartData(url)
-      .then((data) => {
-        chartFunc(canvas, data);
-      })
-      .catch((error: unknown) => {
-        console.error('Error loading chart data: ' + error);
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = 'red';
-          ctx.font = '16px Arial';
-          ctx.fillText('Error loading chart data', 10, 15);
-        }
-      });
+  const canvas = document.getElementById(id) as HTMLCanvasElement | null;
+  if (canvas === null) {
+    return;
   }
+  const url = canvas.getAttribute('data-url');
+  if (url === null) {
+    return;
+  }
+  fetchChartData(url)
+    .then((data) => {
+      chartFunc(canvas, data);
+    })
+    .catch((error: unknown) => {
+      console.error('Error loading chart data: ' + error);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'red';
+        ctx.font = '16px Arial';
+        ctx.fillText('Error loading chart data', 10, 15);
+      }
+    });
 }
 
 export async function fetchChartData(url: string): Promise<ChartData> {
-  try {
-    const response = await fetch(url);
+  const response = await fetch(url);
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const data: ChartData = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error fetching data:', error);
-    throw error;
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
   }
+
+  return (await response.json()) as ChartData;
 }
 
 // Get colors from CSS variables
