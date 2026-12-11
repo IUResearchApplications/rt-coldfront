@@ -5,7 +5,7 @@
 import { renderChart, ColorPalette } from './data';
 import type { ChartData, ChartDataItem } from './data';
 import { createDoughnutChart } from './doughnutChartFactory';
-import type { Chart } from 'chart.js/auto';
+import type { Chart } from 'chart.js';
 
 interface ChartCanvas extends HTMLCanvasElement {
   projectReviewChart?: Chart;

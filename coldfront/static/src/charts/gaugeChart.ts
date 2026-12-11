@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { getCSSVariable } from './data';
-import Chart from 'chart.js/auto';
+import { Chart } from './register';
 
 export function initGaugeChart(): void {
   const gauges = document.querySelectorAll<HTMLCanvasElement>(

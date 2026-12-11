@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import Chart from 'chart.js/auto';
 import { renderChart } from './data';
+import { Chart } from './register';
 import type { ChartData, ChartDataItem } from './data';
 
 export function initPubChart(): void {

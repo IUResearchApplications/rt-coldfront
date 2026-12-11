@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import Chart from 'chart.js/auto';
-import type { LegendItem } from 'chart.js/auto';
+import { Chart } from './register';
+import type { LegendItem } from 'chart.js';
 
 interface DoughnutArcElement {
   innerRadius: number;
