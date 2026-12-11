@@ -19,29 +19,28 @@ export function initForm(): void {
     ['selectAll', 'pubform-'],
     ['selectAll', 'grantdownloadform-'],
   ];
-  for (const f of forms) {
-    $('#' + f[0]).on('click', function () {
-      $("input[name^='" + f[1] + "']")
+  for (const [selectAllId, prefix] of forms) {
+    $('#' + selectAllId).on('click', function () {
+      $("input[name^='" + prefix + "']")
         .not(':disabled')
         .prop('checked', $(this).prop('checked'));
     });
 
-    $("input[name^='" + f[1] + "']").on('click', function () {
+    $("input[name^='" + prefix + "']").on('click', function () {
       const id = $(this).attr('id');
-      if (id != f[0]) {
-        $('#' + f[0]).prop('checked', false);
+      if (id != selectAllId) {
+        $('#' + selectAllId).prop('checked', false);
       }
     });
   }
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function resetForm($form: any) {
+function resetForm($form: JQuery) {
   $form
     .find('input:text, input:password, input:file, select, textarea')
     .val('');
   $form
     .find('input:radio, input:checkbox')
-    .removeAttr('checked')
-    .removeAttr('selected');
+    .prop('checked', false)
+    .prop('selected', false);
 }
