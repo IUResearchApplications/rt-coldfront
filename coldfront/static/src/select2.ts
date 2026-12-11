@@ -3,17 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import $ from 'jquery';
-import jQuery from 'jquery';
-import src from 'select2?raw';
+import select2 from 'select2';
 
-// This sourcery was required to get select2 working:
-// see: https://stackoverflow.com/a/79756470
-new Function('module', 'require', 'window', 'jQuery', src)(
-  {},
-  () => jQuery,
-  window,
-  jQuery
-);
+// Select2's UMD build exports a factory in its CommonJS branch rather than
+// registering itself on import. Invoke it against the bundled jQuery instance
+// so that exactly one jQuery gets the select2 plugin (see
+// https://stackoverflow.com/a/79756470 for the failure mode this avoids).
+(select2 as unknown as (root: unknown, jQuery?: unknown) => void)($);
 
 export function initSelect2(): void {
   $('.fos-select2').select2({

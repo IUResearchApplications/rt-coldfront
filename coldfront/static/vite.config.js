@@ -11,6 +11,11 @@ export default defineConfig(({ mode }) => {
       origin: "http://localhost:" + appPort,
     },
     root: path.resolve(__dirname, "src"),
+    // Pre-bundle select2 together with jquery so that dev mode does not
+    // create a second jQuery instance (select2 requires one via CommonJS).
+    optimizeDeps: {
+      include: ['select2', 'jquery'],
+    },
     resolve: {
       alias: {
         "~bootstrap": path.resolve(__dirname, "node_modules/bootstrap"),
