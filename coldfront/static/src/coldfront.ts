@@ -20,7 +20,7 @@ Object.assign(window, {
   $: jQuery,
   jQuery,
   bootstrap: { Modal, Popover },
-  initPopovers: initPopovers,
+  initPopovers,
 });
 
 function initDocument(): void {
