@@ -32,7 +32,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         libkrb5-dev \
         libsasl2-dev
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /bin/uv
 # Bytecode costs ~38MB of image size but saves ~0.7s on first start of a fresh container; unset to trade it away
 ENV UV_COMPILE_BYTECODE=0
 ENV UV_LINK_MODE=copy
