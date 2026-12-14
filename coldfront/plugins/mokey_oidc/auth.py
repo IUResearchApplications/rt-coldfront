@@ -8,6 +8,7 @@ from django.contrib.auth.models import Group
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 
 from coldfront.core.utils.common import import_from_settings
+from coldfront.plugins.mokey_oidc.oidc_diagnostics import OIDCTokenDiagnosticsMixin
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ ALLOWED_GROUPS = import_from_settings("MOKEY_OIDC_ALLOWED_GROUPS", [])
 DENY_GROUPS = import_from_settings("MOKEY_OIDC_DENY_GROUPS", [])
 
 
-class OIDCMokeyAuthenticationBackend(OIDCAuthenticationBackend):
+class OIDCMokeyAuthenticationBackend(OIDCTokenDiagnosticsMixin, OIDCAuthenticationBackend):
     def _sync_groups(self, user, groups):
         is_pi = False
         user.groups.clear()
