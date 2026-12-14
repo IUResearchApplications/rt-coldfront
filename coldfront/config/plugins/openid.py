@@ -28,7 +28,7 @@ else:
     # Subclass of mozilla_django_oidc's backend that also logs clock skew
     # details when id_token time validation (iat/nbf/exp) fails.
     AUTHENTICATION_BACKENDS += [
-        "coldfront.plugins.oidc_diagnostics.OIDCDiagnosticAuthenticationBackend",
+        "coldfront.plugins.mokey_oidc.oidc_diagnostics.OIDCDiagnosticAuthenticationBackend",
     ]
 
 MIDDLEWARE += [
@@ -44,3 +44,6 @@ OIDC_OP_TOKEN_ENDPOINT = ENV.str("OIDC_OP_TOKEN_ENDPOINT")
 OIDC_OP_USER_ENDPOINT = ENV.str("OIDC_OP_USER_ENDPOINT")
 OIDC_VERIFY_SSL = ENV.bool("OIDC_VERIFY_SSL", default=True)
 OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS = ENV.int("OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS", default=3600)
+
+# Callback view that also logs session/state details when state verification fails
+OIDC_CALLBACK_CLASS = "coldfront.plugins.mokey_oidc.oidc_diagnostics.OIDCDiagnosticCallbackView"
