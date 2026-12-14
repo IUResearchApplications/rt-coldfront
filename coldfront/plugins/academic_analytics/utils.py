@@ -2,17 +2,9 @@ import logging
 
 import oracledb
 import requests
+from django.conf import settings
 
 from coldfront.core.publication.models import Publication, PublicationSource
-from coldfront.core.utils.common import import_from_settings
-
-ACADEMIC_ANALYTICS_API_KEY = import_from_settings("ACADEMIC_ANALYTICS_API_KEY")
-ACADEMIC_ANALYTICS_API_BASE_ADDRESS = import_from_settings("ACADEMIC_ANALYTICS_API_BASE_ADDRESS")
-ACADEMIC_ANALYTICS_FORMULA = import_from_settings("ACADEMIC_ANALYTICS_FORMULA")
-ORACLE_DB_USER = import_from_settings("ORACLE_DB_USER")
-ORACLE_DB_PASSWORD = import_from_settings("ORACLE_DB_PASSWORD")
-ORACLE_DB_DSN = import_from_settings("ORACLE_DB_DSN")
-ORACLE_DB_QUERY = import_from_settings("ORACLE_DB_QUERY")
 
 logger = logging.getLogger(__name__)
 
@@ -25,9 +17,11 @@ def get_user_ids(usernames):
     """
     user_ids = []
     oracledb.init_oracle_client()
-    with oracledb.connect(user=ORACLE_DB_USER, password=ORACLE_DB_PASSWORD, dsn=ORACLE_DB_DSN) as connection:
+    with oracledb.connect(
+        user=settings.ORACLE_DB_USER, password=settings.ORACLE_DB_PASSWORD, dsn=settings.ORACLE_DB_DSN
+    ) as connection:
         with connection.cursor() as cursor:
-            results = cursor.execute(ORACLE_DB_QUERY.format("'" + "','".join(usernames) + "'")).fetchall()
+            results = cursor.execute(settings.ORACLE_DB_QUERY.format("'" + "','".join(usernames) + "'")).fetchall()
             user_ids = [user_id[0] for user_id in results]
 
     return user_ids
@@ -73,23 +67,22 @@ def get_publications(usernames):
     """
     user_ids = get_user_ids(usernames)
 
-    headers = {"apikey": ACADEMIC_ANALYTICS_API_KEY}
-
+    headers = {"apikey": settings.ACADEMIC_ANALYTICS_API_KEY}
+    api_base = settings.ACADEMIC_ANALYTICS_API_BASE_ADDRESS.removesuffix("/")
+    timeout = settings.ACADEMIC_ANALYTICS_API_TIMEOUT
     publications = []
     for user_id in user_ids:
-        client_faculty_id = eval(ACADEMIC_ANALYTICS_FORMULA.format(int(user_id)), {"__builtins__": {}}, {})
+        client_faculty_id = eval(settings.ACADEMIC_ANALYTICS_FORMULA.format(int(user_id)), {"__builtins__": {}}, {})
         person_results = requests.get(
-            url=ACADEMIC_ANALYTICS_API_BASE_ADDRESS
-            + f"GetPersonIdByClientFacultyId?clientFacultyId={client_faculty_id}",
+            url=f"{api_base}/GetPersonIdByClientFacultyId?clientFacultyId={client_faculty_id}",
             headers=headers,
+            timeout=timeout,
         )
         person_id = person_results.json().get("PersonId")
         if not person_id:
             continue
 
-        articles_result = requests.get(
-            url=ACADEMIC_ANALYTICS_API_BASE_ADDRESS + f"{person_id}/articles", headers=headers
-        )
+        articles_result = requests.get(url=f"{api_base}/{person_id}/articles", headers=headers, timeout=timeout)
         for article in articles_result.json():
             duplicate = False
             for publication in publications:
@@ -107,9 +100,7 @@ def get_publications(usernames):
                         "unique_id": article.get("DOI"),
                     }
                 )
-        proceedings_result = requests.get(
-            url=ACADEMIC_ANALYTICS_API_BASE_ADDRESS + f"{person_id}/proceedings", headers=headers
-        )
+        proceedings_result = requests.get(url=f"{api_base}/{person_id}/proceedings", headers=headers, timeout=timeout)
         for proceeding in proceedings_result.json():
             duplicate = False
             for publication in publications:
