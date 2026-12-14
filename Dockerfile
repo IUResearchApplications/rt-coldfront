@@ -11,8 +11,6 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         libkrb5-3 \
         libk5crypto3 \
         libgssapi-krb5-2 \
-        libglib2.0-0 \
-        libdbus-1-3 \
         libaio1t64 && \
     case "$TARGETARCH" in \
         arm64) ln -s /usr/lib/aarch64-linux-gnu/libaio.so.1t64 /usr/lib/aarch64-linux-gnu/libaio.so.1 ;; \
@@ -30,14 +28,13 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
         build-essential \
         libmariadb-dev \
         libssl-dev \
-        libdbus-1-dev \
         libldap2-dev \
         libkrb5-dev \
-        libglib2.0-dev \
         libsasl2-dev
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /bin/uv
-ENV UV_COMPILE_BYTECODE=1
+# Bytecode costs ~38MB of image size but saves ~0.7s on first start of a fresh container; unset to trade it away
+ENV UV_COMPILE_BYTECODE=0
 ENV UV_LINK_MODE=copy
 ENV UV_PYTHON_INSTALL_DIR=/python
 ENV UV_PYTHON_PREFERENCE=only-managed
@@ -47,6 +44,27 @@ WORKDIR /app
 # Install Python before the project for caching
 RUN --mount=type=bind,source=.python-version,target=.python-version \
   uv python install
+
+# Prune parts of the managed Python that are not needed at runtime:
+# pip/ensurepip, Tcl/Tk + idle, lib2to3, pydoc, man pages, dev headers/configs
+RUN rm -rf /python/cpython-3.12*/share/man \
+           /python/cpython-3.12*/lib/python3.12/site-packages/pip* \
+           /python/cpython-3.12*/lib/python3.12/ensurepip \
+           /python/cpython-3.12*/lib/python3.12/idlelib \
+           /python/cpython-3.12*/lib/python3.12/tkinter \
+           /python/cpython-3.12*/lib/python3.12/lib2to3 \
+           /python/cpython-3.12*/lib/python3.12/pydoc_data \
+           /python/cpython-3.12*/lib/tcl* \
+           /python/cpython-3.12*/lib/tk* \
+           /python/cpython-3.12*/lib/itcl* \
+           /python/cpython-3.12*/lib/libtcl* \
+           /python/cpython-3.12*/bin/2to3* \
+           /python/cpython-3.12*/bin/idle* \
+           /python/cpython-3.12*/bin/pydoc* \
+           /python/cpython-3.12*/bin/pip* \
+           /python/cpython-3.12*/bin/python3-config \
+           /python/cpython-3.12*/bin/python3.12-config \
+           /python/cpython-3.12*/include
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
@@ -73,7 +91,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         --extra mysql \
         --extra aa \
         --extra ccr \
-        --extra otel
+        --extra otel && \
+    rm -rf /app/coldfront-custom-resources
 
 
 FROM base AS oracle-client
@@ -85,6 +104,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     wget -q https://download.oracle.com/otn_software/linux/instantclient/2326400/instantclient-basiclite-linux.x64-23.26.4.0.0.zip -O /tmp/oracle.zip && \
     unzip /tmp/oracle.zip -d /opt/oracle && \
     rm /tmp/oracle.zip && \
+    rm -f /opt/oracle/instantclient_23_26/*.jar \
+          /opt/oracle/instantclient_23_26/libocci.so* \
+          /opt/oracle/instantclient_23_26/libocijdbc* \
+          /opt/oracle/instantclient_23_26/libtfojdbc* \
+          /opt/oracle/instantclient_23_26/liboramysql* \
+          /opt/oracle/instantclient_23_26/fips.so \
+          /opt/oracle/instantclient_23_26/fips1403.so \
+          /opt/oracle/instantclient_23_26/uidrvci \
+          /opt/oracle/instantclient_23_26/genezi \
+          /opt/oracle/instantclient_23_26/adrci && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 
