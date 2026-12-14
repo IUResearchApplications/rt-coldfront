@@ -25,8 +25,10 @@ if ENV.bool("PLUGIN_MOKEY", default=False):
     ]
     MOKEY_OIDC_PI_GROUP = ENV.str("MOKEY_OIDC_PI_GROUP")
 else:
+    # Subclass of mozilla_django_oidc's backend that also logs clock skew
+    # details when id_token time validation (iat/nbf/exp) fails.
     AUTHENTICATION_BACKENDS += [
-        "mozilla_django_oidc.auth.OIDCAuthenticationBackend",
+        "coldfront.plugins.oidc_diagnostics.OIDCDiagnosticAuthenticationBackend",
     ]
 
 MIDDLEWARE += [
