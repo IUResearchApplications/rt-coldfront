@@ -39,6 +39,7 @@ def format_author(author):
     """
     if not author:
         return ""
+    formatted_author = ""
     formatted_authors = []
     authors_split = author.split("|")
     for author in authors_split:
