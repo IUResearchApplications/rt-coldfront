@@ -11,20 +11,22 @@ logger = logging.getLogger(__name__)
 REQUIRED_PUBLICATION_FIELDS = ("title", "author", "year", "journal")
 
 
-def get_user_ids(usernames):
+def get_users(usernames):
     """
     Connects to an oracle database to grab users' IDs.
+
+    ORACLE_DB_QUERY must select the username as the first column and the user's
+    ID as the second; results are returned as (username, user_id) pairs.
     """
-    user_ids = []
     oracledb.init_oracle_client()
     with oracledb.connect(
         user=settings.ORACLE_DB_USER, password=settings.ORACLE_DB_PASSWORD, dsn=settings.ORACLE_DB_DSN
     ) as connection:
         with connection.cursor() as cursor:
             results = cursor.execute(settings.ORACLE_DB_QUERY.format("'" + "','".join(usernames) + "'")).fetchall()
-            user_ids = [user_id[0] for user_id in results]
+            users = [(row[0], row[1]) for row in results]
 
-    return user_ids
+    return users
 
 
 def format_author(author):
@@ -58,25 +60,38 @@ def get_publications(usernames):
     """
     Finds all publications a list of usernames have within the academic analytics database.
     """
-    user_ids = get_user_ids(usernames)
+    users = get_users(usernames)
 
     headers = {"apikey": settings.ACADEMIC_ANALYTICS_API_KEY}
     api_base = settings.ACADEMIC_ANALYTICS_API_BASE_ADDRESS.removesuffix("/")
     timeout = settings.ACADEMIC_ANALYTICS_API_TIMEOUT
     publications = []
-    for user_id in user_ids:
+    for username, user_id in users:
         client_faculty_id = eval(settings.ACADEMIC_ANALYTICS_FORMULA.format(int(user_id)), {"__builtins__": {}}, {})
-        person_results = requests.get(
-            url=f"{api_base}/GetPersonIdByClientFacultyId?clientFacultyId={client_faculty_id}",
-            headers=headers,
-            timeout=timeout,
-        )
-        person_id = person_results.json().get("PersonId")
+        try:
+            person_results = requests.get(
+                url=f"{api_base}/GetPersonIdByClientFacultyId?clientFacultyId={client_faculty_id}",
+                headers=headers,
+                timeout=timeout,
+            )
+            person_results.raise_for_status()
+            person_id = person_results.json().get("PersonId")
+        except Exception:
+            logger.error(f"Failed to fetch user {username}")
+            continue
+
         if not person_id:
             continue
 
-        articles_result = requests.get(url=f"{api_base}/{person_id}/articles", headers=headers, timeout=timeout)
-        for article in articles_result.json():
+        try:
+            articles_result = requests.get(url=f"{api_base}/{person_id}/articles", headers=headers, timeout=timeout)
+            articles_result.raise_for_status()
+            articles = articles_result.json()
+        except Exception:
+            logger.error(f"Failed to fetch user {username}'s articles")
+            continue
+
+        for article in articles:
             duplicate = False
             for publication in publications:
                 if article.get("DOI") == publication.get("unique_id"):
@@ -93,8 +108,18 @@ def get_publications(usernames):
                         "unique_id": article.get("DOI"),
                     }
                 )
-        proceedings_result = requests.get(url=f"{api_base}/{person_id}/proceedings", headers=headers, timeout=timeout)
-        for proceeding in proceedings_result.json():
+
+        try:
+            proceedings_result = requests.get(
+                url=f"{api_base}/{person_id}/proceedings", headers=headers, timeout=timeout
+            )
+            proceedings_result.raise_for_status()
+            proceedings = proceedings_result.json()
+        except Exception:
+            logger.error(f"Failed to fetch user {username}'s proceedings")
+            continue
+
+        for proceeding in proceedings:
             duplicate = False
             for publication in publications:
                 if proceeding.get("DOI") == publication.get("unique_id"):
