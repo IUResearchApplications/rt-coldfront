@@ -89,7 +89,7 @@ def get_publication_sub_types(
     title_key: str,
     publications: list[PublicationData],
     username: str,
-    person_id: str | int,
+    person_id: int,
     headers: dict[str, str],
     timeout: int,
 ) -> list[PublicationData]:
