@@ -33,20 +33,13 @@ def format_author(author):
     """
     if not author:
         return ""
-    formatted_author = ""
     formatted_authors = []
-    authors_split = author.split("|")
-    for author in authors_split:
+    for author in author.split("|"):
         author_split = author.split(",")
-        try:
-            if len(author_split) == 1:
-                formatted_author = author
-            else:
-                formatted_author = f"{author_split[1].strip()} {author_split[0].strip()}"
-        except IndexError:
-            logger.error(f"Error finding aa author with username: {author}")
-
-        formatted_authors.append(formatted_author)
+        if len(author_split) == 1:
+            formatted_authors.append(author_split[0].strip())
+        else:
+            formatted_authors.append(f"{author_split[1].strip()} {author_split[0].strip()}")
 
     return " and ".join(formatted_authors)
 
