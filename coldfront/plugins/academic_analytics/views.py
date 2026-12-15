@@ -38,20 +38,27 @@ class AcademicAnalyticsPublications(LoginRequiredMixin, UserPassesTestMixin, Tem
 
         return False
 
+    def get_publication_data(self, project_obj):
+        usernames = project_obj.projectuser_set.filter(status__name="Active").values_list("user__username", flat=True)
+        publication_data = get_publications(usernames)
+        publication_data = remove_existing_publications(project_obj, publication_data)
+        publication_data = remove_publications_missing_data(publication_data)
+        return publication_data
+
+    def create_publication_formset(self, publication_data, data=None):
+        if not publication_data:
+            return []
+
+        publication_formset = formset_factory(PublicationForm, max_num=len(publication_data))
+        publication_formset = publication_formset(data, initial=publication_data, prefix="publicationform")
+        return publication_formset
+
     def get(self, request, *args, **kwargs):
         project_obj = get_object_or_404(Project, pk=request.GET.get("project_pk"))
 
         context = {}
         context["project_pk"] = request.GET.get("project_pk")
-        context["publication_formset"] = []
-        usernames = project_obj.projectuser_set.filter(status__name="Active").values_list("user__username", flat=True)
-        publication_data = get_publications(usernames)
-        publication_data = remove_existing_publications(project_obj, publication_data)
-        publication_data = remove_publications_missing_data(publication_data)
-        if publication_data:
-            publication_formset = formset_factory(PublicationForm, max_num=len(publication_data))
-            publication_formset = publication_formset(initial=publication_data, prefix="publicationform")
-            context["publication_formset"] = publication_formset
+        context["publication_formset"] = self.create_publication_formset(self.get_publication_data(project_obj))
 
         return render(request, self.template_name, context)
 
@@ -60,15 +67,10 @@ class AcademicAnalyticsPublications(LoginRequiredMixin, UserPassesTestMixin, Tem
 
         context = {}
         context["project_pk"] = request.POST.get("project_pk")
-        context["publication_formset"] = []
-        usernames = project_obj.projectuser_set.filter(status__name="Active").values_list("user__username", flat=True)
-        publication_data = get_publications(usernames)
-        publication_data = remove_existing_publications(project_obj, publication_data)
-        publication_data = remove_publications_missing_data(publication_data)
+        publication_data = self.get_publication_data(project_obj)
+        publication_formset = self.create_publication_formset(publication_data, request.POST)
         num_added_pubs = 0
-        if publication_data:
-            publication_formset = formset_factory(PublicationForm, max_num=len(publication_data))
-            publication_formset = publication_formset(request.POST, initial=publication_data, prefix="publicationform")
+        if publication_formset:
             if publication_formset.is_valid():
                 for form in publication_formset:
                     data = form.cleaned_data
@@ -86,9 +88,6 @@ class AcademicAnalyticsPublications(LoginRequiredMixin, UserPassesTestMixin, Tem
             logger.info(f"{num_added_pubs} aa publications were added to a project with id {project_obj.pk}")
 
         publication_data = remove_existing_publications(project_obj, publication_data)
-        if publication_data:
-            publication_formset = formset_factory(PublicationForm, max_num=len(publication_data))
-            publication_formset = publication_formset(initial=publication_data, prefix="publicationform")
-            context["publication_formset"] = publication_formset
+        context["publication_formset"] = self.create_publication_formset(publication_data)
 
         return render(request, self.template_name, context)
