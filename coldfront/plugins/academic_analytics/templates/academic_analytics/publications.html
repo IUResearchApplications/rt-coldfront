@@ -19,8 +19,8 @@
             {% for form in publication_formset %}
               <tr>
                 <td class="text-center">
-                  <label for="{{ form.selected.id_for_label }}" class="visually-hidden" aria-label="Select {{ form.title.value }}">
-                    {{ form.selected.label }}
+                  <label for="{{ form.add.id_for_label }}" class="visually-hidden">
+                    Select {{ form.title.value }}
                   </label>
                   {{ form.add }}
                 </td>
@@ -29,12 +29,12 @@
                 <td>{{ form.journal.value }}</td>
               </tr>
             {% endfor %}
-            <input value="{{ project_pk }}" type="hidden" name="project_pk">
           </tbody>
         </table>
       </div>
     </fieldset>
     {{ publication_formset.management_form }}
+    <input value="{{ project_pk }}" type="hidden" name="project_pk">
     <button id="add_publications_btn" class="btn btn-primary" type="submit">
       Add Publications
     </button>
