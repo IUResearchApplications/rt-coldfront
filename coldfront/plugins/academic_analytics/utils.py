@@ -79,14 +79,11 @@ def get_publication_sub_types(
         logger.error(f"Failed to fetch user {username}'s {sub_type}")
         return publications
 
+    seen = {p.get("unique_id") for p in publications}
     for entry in results:
-        duplicate = False
-        for publication in publications:
-            if entry.get("DOI") == publication.get("unique_id"):
-                duplicate = True
-                break
-
-        if not duplicate:
+        doi = entry.get("DOI")
+        if doi not in seen:
+            seen.add(doi)
             publications.append(
                 {
                     "title": entry.get(title_key),
