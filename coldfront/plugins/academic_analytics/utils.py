@@ -23,7 +23,11 @@ def get_users(usernames):
         user=settings.ORACLE_DB_USER, password=settings.ORACLE_DB_PASSWORD, dsn=settings.ORACLE_DB_DSN
     ) as connection:
         with connection.cursor() as cursor:
-            results = cursor.execute(settings.ORACLE_DB_QUERY.format("'" + "','".join(usernames) + "'")).fetchall()
+            results = cursor.execute(
+                settings.ORACLE_DB_QUERY.format(
+                    "'" + "','".join(username.replace("'", "''") for username in usernames) + "'"
+                )
+            ).fetchall()
             users = [(row[0], row[1]) for row in results]
 
     return users
