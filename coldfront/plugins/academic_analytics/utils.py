@@ -9,7 +9,7 @@ from coldfront.core.publication.models import Publication, PublicationSource
 
 logger = logging.getLogger(__name__)
 
-REQUIRED_PUBLICATION_FIELDS = ("title", "author", "year", "journal")
+REQUIRED_PUBLICATION_FIELDS = ("title", "author", "year", "journal", "unique_id")
 
 
 def get_users(usernames: list[str]) -> list[tuple[str, str]]:
