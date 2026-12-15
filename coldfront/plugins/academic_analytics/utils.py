@@ -4,6 +4,7 @@ import oracledb
 import requests
 from django.conf import settings
 
+from coldfront.core.project.models import Project
 from coldfront.core.publication.models import Publication, PublicationSource
 
 logger = logging.getLogger(__name__)
@@ -11,7 +12,7 @@ logger = logging.getLogger(__name__)
 REQUIRED_PUBLICATION_FIELDS = ("title", "author", "year", "journal")
 
 
-def get_users(usernames):
+def get_users(usernames: list[str]) -> list[tuple[str, str]]:
     """
     Connects to an oracle database to grab users' IDs.
 
@@ -33,7 +34,7 @@ def get_users(usernames):
     return users
 
 
-def format_author(author):
+def format_author(author: str) -> str:
     """
     Reformats the authors to "firstname lastname and firstname lastname and ..."
     """
@@ -50,7 +51,7 @@ def format_author(author):
     return " and ".join(formatted_authors)
 
 
-def format_journal(journal):
+def format_journal(journal: str) -> str:
     """
     Removes the extra section [######] from the journal's title.
     """
@@ -60,7 +61,7 @@ def format_journal(journal):
     return journal.split("[")[0].strip()
 
 
-def get_publications(usernames):
+def get_publications(usernames: list[str]) -> list[dict]:
     """
     Finds all publications a list of usernames have within the academic analytics database.
     """
@@ -144,7 +145,7 @@ def get_publications(usernames):
     return publications
 
 
-def remove_existing_publications(project_obj, publications):
+def remove_existing_publications(project_obj: Project, publications: list[dict]) -> list[dict]:
     """
     Removes publications from the list that already exist.
     """
@@ -157,7 +158,7 @@ def remove_existing_publications(project_obj, publications):
     return filtered_publications
 
 
-def remove_publications_missing_data(publications):
+def remove_publications_missing_data(publications: list[dict]) -> list[dict]:
     """
     Removes publications that are missing any required form data.
     """
@@ -168,7 +169,7 @@ def remove_publications_missing_data(publications):
     ]
 
 
-def add_publication(project_obj, publication):
+def add_publication(project_obj: Project, publication: dict) -> None:
     """
     Creates a new publication for the provided project.
     """
