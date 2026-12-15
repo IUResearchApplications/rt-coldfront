@@ -61,6 +61,45 @@ def format_journal(journal: str) -> str:
     return journal.split("[")[0].strip()
 
 
+def get_publication_sub_types(
+    api_base: str,
+    sub_type: str,
+    title_key: str,
+    publications: list[dict],
+    username: str,
+    person_id: str,
+    headers: dict,
+    timeout: int,
+) -> list[dict]:
+    try:
+        results = requests.get(url=f"{api_base}/{person_id}/{sub_type}", headers=headers, timeout=timeout)
+        results.raise_for_status()
+        results = results.json()
+    except Exception:
+        logger.error(f"Failed to fetch user {username}'s {sub_type}")
+        return publications
+
+    for entry in results:
+        duplicate = False
+        for publication in publications:
+            if entry.get("DOI") == publication.get("unique_id"):
+                duplicate = True
+                break
+
+        if not duplicate:
+            publications.append(
+                {
+                    "title": entry.get(title_key),
+                    "author": format_author(entry.get("Authors")),
+                    "year": entry.get("ArticleYear"),
+                    "journal": format_journal(entry.get("JournalName")),
+                    "unique_id": entry.get("DOI"),
+                }
+            )
+
+    return publications
+
+
 def get_publications(usernames: list[str]) -> list[dict]:
     """
     Finds all publications a list of usernames have within the academic analytics database.
@@ -88,59 +127,13 @@ def get_publications(usernames: list[str]) -> list[dict]:
         if not person_id:
             continue
 
-        try:
-            articles_result = requests.get(url=f"{api_base}/{person_id}/articles", headers=headers, timeout=timeout)
-            articles_result.raise_for_status()
-            articles = articles_result.json()
-        except Exception:
-            logger.error(f"Failed to fetch user {username}'s articles")
-            continue
+        publications = get_publication_sub_types(
+            api_base, "articles", "ArticleTitle", publications, username, person_id, headers, timeout
+        )
 
-        for article in articles:
-            duplicate = False
-            for publication in publications:
-                if article.get("DOI") == publication.get("unique_id"):
-                    duplicate = True
-                    break
-
-            if not duplicate:
-                publications.append(
-                    {
-                        "title": article.get("ArticleTitle"),
-                        "author": format_author(article.get("Authors")),
-                        "year": article.get("ArticleYear"),
-                        "journal": format_journal(article.get("JournalName")),
-                        "unique_id": article.get("DOI"),
-                    }
-                )
-
-        try:
-            proceedings_result = requests.get(
-                url=f"{api_base}/{person_id}/proceedings", headers=headers, timeout=timeout
-            )
-            proceedings_result.raise_for_status()
-            proceedings = proceedings_result.json()
-        except Exception:
-            logger.error(f"Failed to fetch user {username}'s proceedings")
-            continue
-
-        for proceeding in proceedings:
-            duplicate = False
-            for publication in publications:
-                if proceeding.get("DOI") == publication.get("unique_id"):
-                    duplicate = True
-                    break
-
-            if not duplicate:
-                publications.append(
-                    {
-                        "title": proceeding.get("ProceedingTitle"),
-                        "author": format_author(proceeding.get("Authors")),
-                        "year": proceeding.get("ArticleYear"),
-                        "journal": format_journal(proceeding.get("JournalName")),
-                        "unique_id": proceeding.get("DOI"),
-                    }
-                )
+        publications = get_publication_sub_types(
+            api_base, "proceedings", "ProceedingTitle", publications, username, person_id, headers, timeout
+        )
 
     return publications
 
