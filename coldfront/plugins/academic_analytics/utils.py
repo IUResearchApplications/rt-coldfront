@@ -143,7 +143,7 @@ def remove_existing_publications(project_obj: Project, publications: list[dict])
     Removes publications from the list that already exist.
     """
     filtered_publications = []
-    existing_unique_ids = project_obj.publication_set.filter().values_list("unique_id", flat=True)
+    existing_unique_ids = set(project_obj.publication_set.values_list("unique_id", flat=True))
     for publication in publications:
         if publication.get("unique_id") not in existing_unique_ids:
             filtered_publications.append(publication)
