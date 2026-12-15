@@ -152,10 +152,10 @@ def add_publication(project_obj, publication):
     """
     Publication.objects.create(
         project=project_obj,
-        title=publication.get("title"),
+        title=publication.get("title")[:1024],
         author=publication.get("author")[:1024],
         year=publication.get("year"),
-        journal=publication.get("journal"),
+        journal=publication.get("journal")[:1024],
         unique_id=publication.get("unique_id"),
         source=PublicationSource.objects.get(name="aa"),
     )
