@@ -36,6 +36,8 @@ class AcademicAnalyticsPublications(LoginRequiredMixin, UserPassesTestMixin, Tem
         ).exists():
             return True
 
+        return False
+
     def get(self, request, *args, **kwargs):
         project_obj = get_object_or_404(Project, pk=request.GET.get("project_pk"))
 
