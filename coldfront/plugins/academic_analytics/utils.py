@@ -34,7 +34,7 @@ class CleanedPublicationData(TypedDict):
     add: bool
 
 
-def get_users(usernames: list[str]) -> list[tuple[str, str | int]]:
+def get_users(usernames: list[str]) -> list[tuple[str, str]]:
     """
     Connects to an oracle database to grab users' IDs.
 
