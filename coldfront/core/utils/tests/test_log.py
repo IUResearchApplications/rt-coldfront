@@ -23,6 +23,34 @@ class StubTimer:
         self.started = True
 
 
+class FakeCache:
+    """A dict-backed stand-in for the Django cache with the operations the handler uses."""
+
+    def __init__(self):
+        self.store = {}
+
+    def add(self, key, value, timeout=None):
+        if key in self.store:
+            return False
+        self.store[key] = value
+        return True
+
+    def get(self, key, default=None):
+        return self.store.get(key, default)
+
+    def set(self, key, value, timeout=None):
+        self.store[key] = value
+
+    def incr(self, key, delta=1):
+        if key not in self.store:
+            raise ValueError(f"Key {key!r} not found")
+        self.store[key] += delta
+        return self.store[key]
+
+    def delete(self, key):
+        self.store.pop(key, None)
+
+
 def make_record(message="Internal Server Error: /path/", exc_info=None, request=None, name="django.request"):
     """Return a LogRecord like the ones the named logger would emit."""
     record = logging.LogRecord(
@@ -51,6 +79,10 @@ class CustomAdminEmailHandlerTestCase(SimpleTestCase):
         timer_patcher = mock.patch.object(log, "Timer", StubTimer)
         timer_patcher.start()
         self.addCleanup(timer_patcher.stop)
+        cache_patcher = mock.patch.object(log, "cache", FakeCache())
+        cache_patcher.start()
+        self.addCleanup(cache_patcher.stop)
+        self.cache = log.cache
         for name, value in (
             ("EMAIL_ENABLED", True),
             ("EMAIL_SENDER", "sender@example.com"),
@@ -111,16 +143,136 @@ class CustomAdminEmailHandlerTestCase(SimpleTestCase):
 
     def test_suppressed_occurrences_are_reported_on_the_next_notice(self):
         exc_info = (ConnectionError, ConnectionError("Error 111 connecting to redis"), None)
-        with mock.patch.object(log, "monotonic", side_effect=[0.0, 0.0, 10.0, 700.0, 700.0]):
+        fingerprint = "ConnectionError: Error 111 connecting to redis"
+        with mock.patch.object(log, "monotonic", side_effect=[0.0, 700.0]):
+            self.emit(exc_info=exc_info)
+            self.flush()
+            # While this process's claim lapsed, another worker suppressed two
+            # occurrences; the next notice reports them with its own.
+            self.cache.store[self.handler._cache_key(fingerprint, "tally")] = 2
+            self.cache.store.pop(self.handler._cache_key(fingerprint, "claim"))
+            self.emit(exc_info=exc_info)
+            self.flush()
+
+        self.assertEqual(self.send_email.call_count, 2)
+        second_body = self.send_email.call_args.args[1]
+        self.assertIn("This error occurred 3 times since the previous notice", second_body)
+
+    def test_the_same_error_flushed_by_another_worker_is_suppressed(self):
+        exc_info = (ValueError, ValueError("boom"), None)
+        fingerprint = "ValueError: boom"
+        # Another worker already claimed this error for its suppression window.
+        self.cache.add(self.handler._cache_key(fingerprint, "claim"), 1, log.ERROR_EMAIL_SUPPRESSION_WINDOW)
+        self.emit(exc_info=exc_info)
+        self.emit(exc_info=exc_info)
+        self.flush()
+
+        self.send_email.assert_not_called()
+        tally_key = self.handler._cache_key(fingerprint, "tally")
+        self.assertEqual(self.cache.store[tally_key], 2)
+
+    def test_a_broken_cache_falls_back_to_per_process_suppression(self):
+        exc_info = (ValueError, ValueError("boom"), None)
+        broken_cache = mock.Mock()
+        broken_cache.get.side_effect = Exception("cache down")
+        with (
+            mock.patch.object(log, "cache", broken_cache),
+            mock.patch.object(log, "monotonic", side_effect=[0.0, 10.0, 700.0]),
+        ):
             self.emit(exc_info=exc_info)
             self.flush()
             self.emit(exc_info=exc_info)
+            self.flush()
             self.emit(exc_info=exc_info)
             self.flush()
 
         self.assertEqual(self.send_email.call_count, 2)
         second_body = self.send_email.call_args.args[1]
         self.assertIn("This error occurred 2 times since the previous notice", second_body)
+
+    def test_suppressed_occurrences_survive_a_failed_send(self):
+        exc_info = (ValueError, ValueError("boom"), None)
+        claim_key = self.handler._cache_key("ValueError: boom", "claim")
+        tally_key = self.handler._cache_key("ValueError: boom", "tally")
+        self.emit(exc_info=exc_info)
+        self.emit(exc_info=exc_info)
+        self.flush()
+        # Other workers suppressed five occurrences while the claim lapsed.
+        self.cache.store[tally_key] = 5
+        self.cache.store.pop(claim_key)
+        # This worker wins the claim but cannot deliver the notice.
+        self.send_email.side_effect = Exception("SMTP down")
+        self.emit(exc_info=exc_info)
+        self.flush()
+        self.send_email.side_effect = None
+        # Another worker now holds the claim, so the retry loses and folds its
+        # batch and the consumed tally back into the shared tally.
+        self.cache.add(claim_key, 1, log.ERROR_EMAIL_SUPPRESSION_WINDOW)
+        self.emit(exc_info=exc_info)
+        self.flush()
+        self.cache.store.pop(claim_key)
+        self.emit(exc_info=exc_info)
+        self.flush()
+
+        self.assertEqual(self.send_email.call_count, 3)
+        last_body = self.send_email.call_args.args[1]
+        self.assertIn("This error occurred 8 times since the previous notice", last_body)
+
+    def test_suppressed_occurrences_survive_the_cache_fallback(self):
+        exc_info = (ValueError, ValueError("boom"), None)
+        claim_key = self.handler._cache_key("ValueError: boom", "claim")
+        tally_key = self.handler._cache_key("ValueError: boom", "tally")
+        with mock.patch.object(log, "monotonic", side_effect=[0.0, 100.0, 200.0, 800.0]):
+            self.emit(exc_info=exc_info)
+            self.emit(exc_info=exc_info)
+            self.flush()
+            # Other workers suppressed four occurrences while the claim lapsed.
+            self.cache.store[tally_key] = 4
+            self.cache.store.pop(claim_key)
+            # This worker wins the claim but cannot deliver the notice.
+            self.send_email.side_effect = Exception("SMTP down")
+            self.emit(exc_info=exc_info)
+            self.flush()
+            # The cache then dies before the retry: the batch and the tally it
+            # consumed fold into the per-process state until the window lapses.
+            broken_cache = mock.Mock()
+            broken_cache.get.side_effect = Exception("cache down")
+            with mock.patch.object(log, "cache", broken_cache):
+                self.flush()
+                self.send_email.side_effect = None
+                self.emit(exc_info=exc_info)
+                self.flush()
+
+        self.assertEqual(self.send_email.call_count, 3)
+        last_body = self.send_email.call_args.args[1]
+        self.assertIn("This error occurred 6 times since the previous notice", last_body)
+
+    def test_requeued_batches_combine_their_suppressed_tallies(self):
+        pending = log._PendingNotice(
+            count=2,
+            suppressed=7,
+            label=None,
+            is_database=False,
+            source="s",
+            origin="o",
+            had_previous=False,
+        )
+        requeued = log._PendingNotice(
+            count=3,
+            suppressed=5,
+            label=None,
+            is_database=False,
+            source="s",
+            origin="o",
+            had_previous=True,
+        )
+        self.handler._pending["ValueError: boom"] = pending
+        self.handler._requeue_locked({"ValueError: boom": requeued})
+
+        merged = self.handler._pending["ValueError: boom"]
+        self.assertEqual(merged.count, 5)
+        self.assertEqual(merged.suppressed, 12)
+        self.assertTrue(merged.had_previous)
 
     def test_distinct_errors_are_grouped_into_a_single_digest(self):
         self.emit(exc_info=(ValueError, ValueError("first"), None))
@@ -263,6 +415,8 @@ class CustomAdminEmailHandlerTestCase(SimpleTestCase):
 
         self.flush()
         self.assertEqual(self.send_email.call_count, 1)
+        # The failed send must not keep the claim, or the retry would be suppressed.
+        self.assertNotIn(self.handler._cache_key("ValueError: boom", "claim"), self.cache.store)
 
         self.send_email.side_effect = None
         self.flush()

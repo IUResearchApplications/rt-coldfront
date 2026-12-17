@@ -4,10 +4,12 @@
 
 """A rate-limited, sanitized replacement for Django's admin email handler.
 
-Errors are batched into digest emails, de-duplicated by a suppression
-window, and scrubbed of message and traceback content.
+Errors are batched into digest emails, de-duplicated across workers by a
+suppression window backed by the shared cache, and scrubbed of message and
+traceback content.
 """
 
+import hashlib
 import logging
 import re
 import socket
@@ -16,6 +18,7 @@ from collections import namedtuple
 from threading import Timer
 from time import monotonic
 
+from django.core.cache import cache
 from django.db.utils import InterfaceError, OperationalError
 from django.utils.log import AdminEmailHandler
 
@@ -33,6 +36,8 @@ ERROR_EMAIL_SUPPRESSION_WINDOW = import_from_settings("ERROR_EMAIL_SUPPRESSION_W
 ERROR_EMAIL_BATCH_WINDOW = import_from_settings("ERROR_EMAIL_BATCH_WINDOW", 300)
 
 _ERROR_STATE_TTL = max(ERROR_EMAIL_SUPPRESSION_WINDOW * 6, 3600)
+# A lost claim's tally must outlive the claim so the next winner can report it.
+_TALLY_CACHE_TTL = ERROR_EMAIL_SUPPRESSION_WINDOW * 2
 _IGNORED_ERROR_FRAGMENTS = ("Service Unavailable", "Invalid HTTP_HOST header")
 _GENERIC_BODY = "An error has occurred on RT Projects. Please check the log file for more details."
 _DATABASE_BODY = "A database access error has occurred on RT Projects. Please check the log file for more details."
@@ -100,11 +105,19 @@ class CustomAdminEmailHandler(AdminEmailHandler):
     On top of the batching, reports of the same error (same exception type and
     message) within ERROR_EMAIL_SUPPRESSION_WINDOW seconds are dropped; the
     next notice for that error reports how many occurrences were suppressed.
-    The tallies are per logging process, which keeps suppression working even
-    when the cache backend is down. If sending a digest fails, the batch is
-    kept and retried on the next window. Delivery failures logged by the
-    mail module itself are never emailed (see IgnoreMailLoggerFilter), so a
-    broken mail backend cannot report on itself.
+    Suppression is coordinated across workers through Django's shared cache:
+    the first worker to flush an error claims it for the window (an atomic
+    cache add) and emails the notice, while the losers fold their occurrences
+    into a shared tally that the next claim reports. Cache calls run only on
+    the flush thread, never under the handler lock, so a slow cache cannot
+    stall request threads. If the cache is unreachable, suppression falls
+    back to the per-process state, so notices keep going out (duplicated
+    across workers) rather than stopping; a process-local cache backend (e.g.
+    LocMemCache) behaves the same way. If sending a digest fails, the batch
+    is kept, its claim released, and the send retried on the next window.
+    Delivery failures logged by the mail module itself are never emailed (see
+    IgnoreMailLoggerFilter), so a broken mail backend cannot report on
+    itself.
     """
 
     def __init__(self, *args, **kwargs) -> None:
@@ -130,7 +143,11 @@ class CustomAdminEmailHandler(AdminEmailHandler):
             self.handleError(record)
 
     def _emit(self, record: logging.LogRecord) -> None:
-        """Apply suppression, batch the record, and arm the flush timer."""
+        """Batch the record for the next flush and arm the flush timer.
+
+        Suppression is decided when the batch is flushed, so it can be
+        coordinated through the shared cache across workers.
+        """
         if self._is_ignored(record):
             return
         fingerprint = self._fingerprint(record)
@@ -141,21 +158,16 @@ class CustomAdminEmailHandler(AdminEmailHandler):
         source = self._source_label(record)
         origin = self._origin_label(record)
         with self._lock:
-            now = monotonic()
-            last_sent, suppressed = self._notices.get(fingerprint, (float("-inf"), 0))
-            if now - last_sent < ERROR_EMAIL_SUPPRESSION_WINDOW:
-                self._notices[fingerprint] = (last_sent, suppressed + 1)
-                return
             notice = self._pending.get(fingerprint)
             if notice is None:
                 self._pending[fingerprint] = _PendingNotice(
                     count=1,
-                    suppressed=suppressed,
+                    suppressed=0,
                     label=label,
                     is_database=is_database,
                     source=source,
                     origin=origin,
-                    had_previous=fingerprint in self._notices,
+                    had_previous=False,
                 )
             else:
                 self._pending[fingerprint] = notice._replace(count=notice.count + 1)
@@ -164,35 +176,151 @@ class CustomAdminEmailHandler(AdminEmailHandler):
     def _flush(self) -> None:
         """Send one digest for the batch and reset the batching state.
 
-        On a send failure the batch is re-queued for the next window.
+        Each fingerprint is first claimed in the shared cache: the first
+        worker to flush an error wins and emails the notice, while the losers
+        fold their occurrences into a shared tally for the next winner to
+        report. If the cache is unreachable, suppression falls back to the
+        per-process state so notices keep going out. On a send failure the
+        winners are re-queued and their claims released for the next window.
         """
-        # One timestamp serves both the stale sweep and the success stamp.
+        # One timestamp serves the stale sweep, the fallback window check, and
+        # the success stamp.
         now = monotonic()
         with self._lock:
             self._forget_stale(now)
             pending = self._pending
             self._pending = {}
             self._flush_timer = None
-        if not pending:
+            local_tallies = {}
+            for fingerprint in pending:
+                if fingerprint in self._notices:
+                    last_sent, tally = self._notices[fingerprint]
+                    local_tallies[fingerprint] = tally
+                    # Hand the local tally to the claim below so it is
+                    # reported (or restored by the fallback) exactly once.
+                    self._notices[fingerprint] = (last_sent, 0)
+                else:
+                    local_tallies[fingerprint] = 0
+            noticed = set(self._notices)
+        try:
+            winners = self._claim_winners(pending, local_tallies, noticed)
+        except Exception:
+            # The shared cache is unreachable; fall back to the per-process
+            # suppression state so notices keep going out, duplicated across
+            # workers for as long as the cache stays down.
+            with self._lock:
+                winners = self._suppress_locally_locked(pending, now, local_tallies)
+        if not winners:
             return
         try:
-            self._send_digest(pending)
+            self._send_digest(winners)
         except Exception:
             # Keep the batch and try again on the next window so a broken mail
             # backend cannot silently discard reports or kill the timer thread.
+            # Release the claims so the retry is not suppressed by them; if
+            # the cache is down too, they lapse with the suppression window.
+            for fingerprint in winners:
+                try:
+                    cache.delete(self._cache_key(fingerprint, "claim"))
+                except Exception:
+                    break
             with self._lock:
-                self._requeue_locked(pending)
+                self._requeue_locked(winners)
             return
         with self._lock:
-            for fingerprint in pending:
+            for fingerprint in winners:
                 self._notices[fingerprint] = (now, 0)
 
-    def _send_digest(self, pending: dict) -> None:
+    def _claim_winners(self, pending: dict, local_tallies: dict, noticed: set) -> dict:
+        """Return the batched notices that won the right to email, tallies merged.
+
+        Each fingerprint is claimed in the shared cache for the suppression
+        window; losing fingerprints fold their occurrences into the shared
+        tally for the next winner to report. Raises when the cache is
+        unreachable; claims made before the failure stay held and lapse with
+        their window.
+        """
+        winners = {}
+        for fingerprint, notice in pending.items():
+            # A re-queued notice's suppressed tally was consumed from the
+            # cache by its failed send; fold it back so a lost claim cannot
+            # drop it.
+            won, prior = self._claim(fingerprint, notice.count + notice.suppressed + local_tallies[fingerprint])
+            if not won:
+                continue
+            suppressed = notice.suppressed + prior + local_tallies[fingerprint]
+            winners[fingerprint] = notice._replace(
+                suppressed=suppressed,
+                had_previous=notice.had_previous or bool(suppressed) or fingerprint in noticed,
+            )
+        return winners
+
+    def _claim(self, fingerprint: str, count: int) -> tuple:
+        """Claim the right to email a fingerprint, coordinated via the cache.
+
+        Returns (won, prior): won is True when the suppression-window claim
+        was acquired, prior is the tally of occurrences other workers
+        suppressed since the previous notice (always 0 when the claim is
+        lost). Losing calls fold count into that tally so those occurrences
+        reach a future notice. Boundary races can under-report the tally
+        slightly, but the atomic add means two workers can never both email
+        the same error. Raises when the cache is unreachable.
+        """
+        tally_key = self._cache_key(fingerprint, "tally")
+        prior = cache.get(tally_key) or 0
+        if cache.add(self._cache_key(fingerprint, "claim"), 1, ERROR_EMAIL_SUPPRESSION_WINDOW):
+            cache.delete(tally_key)
+            return True, prior
+        try:
+            cache.incr(tally_key, count)
+        except ValueError:
+            # The tally expired between the get and the incr; start a new one.
+            cache.set(tally_key, count, _TALLY_CACHE_TTL)
+        return False, 0
+
+    @staticmethod
+    def _cache_key(fingerprint: str, kind: str) -> str:
+        """Return the shared-cache key for a fingerprint: "claim" or "tally".
+
+        The fingerprint is hashed so unbounded or adversarial error messages
+        cannot produce unbounded cache keys.
+        """
+        digest = hashlib.sha256(fingerprint.encode()).hexdigest()
+        return f"coldfront:error-email:{kind}:{digest}"
+
+    def _suppress_locally_locked(self, pending: dict, now: float, local_tallies: dict) -> dict:
+        """Fall back to per-process suppression when the cache is unreachable.
+
+        Callers must hold the handler lock. Returns the notices that may be
+        emailed now; occurrences inside their suppression window are folded
+        back into the local tallies for the next notice to report.
+        """
+        winners = {}
+        for fingerprint, notice in pending.items():
+            last_sent, tally = self._notices.get(fingerprint, (float("-inf"), 0))
+            if now - last_sent < ERROR_EMAIL_SUPPRESSION_WINDOW:
+                # Keep every dropped occurrence reportable, including the
+                # notice's own suppressed tally (it may come from a failed
+                # send that never delivered).
+                self._notices[fingerprint] = (
+                    last_sent,
+                    tally + notice.suppressed + local_tallies.get(fingerprint, 0) + notice.count,
+                )
+                continue
+            suppressed = notice.suppressed + tally + local_tallies.get(fingerprint, 0)
+            winners[fingerprint] = notice._replace(
+                suppressed=suppressed,
+                had_previous=notice.had_previous or bool(suppressed) or fingerprint in self._notices,
+            )
+            self._notices[fingerprint] = (now, 0)
+        return winners
+
+    def _send_digest(self, batch: dict) -> None:
         """Email the batch: the single-error format for one, a digest for more."""
-        if len(pending) == 1:
-            self._send_single(next(iter(pending.values())))
+        if len(batch) == 1:
+            self._send_single(next(iter(batch.values())))
         else:
-            self._send_summary(pending)
+            self._send_summary(batch)
 
     def _send_single(self, notice: _PendingNotice) -> None:
         """Email a batch of one error in the classic single-error format."""
@@ -210,9 +338,9 @@ class CustomAdminEmailHandler(AdminEmailHandler):
                 body = f"{body} This error occurred {occurrences} {unit}."
         send_email(subject, body, EMAIL_SENDER, EMAIL_ADMIN_LIST)
 
-    def _send_summary(self, pending: dict) -> None:
+    def _send_summary(self, batch: dict) -> None:
         """Email a digest listing every batched error type with its count."""
-        notices = list(pending.values())
+        notices = list(batch.values())
         ranked = self._rank(notices, "label")
         total = sum(notice.count for notice in notices)
         names = ", ".join(label for label, _ in ranked[:_SUMMARY_ITEM_CAP])
@@ -267,13 +395,22 @@ class CustomAdminEmailHandler(AdminEmailHandler):
         return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
     def _requeue_locked(self, pending: dict) -> None:
-        """Return an unsent batch to the queue, merged with any new notices."""
+        """Return an unsent batch to the queue, merged with any new notices.
+
+        The suppressed tally and previous-notice flag survive the merge so
+        the retry still reports them.
+        """
         for fingerprint, notice in pending.items():
             existing = self._pending.get(fingerprint)
             if existing is None:
                 self._pending[fingerprint] = notice
             else:
-                self._pending[fingerprint] = existing._replace(count=existing.count + notice.count)
+                self._pending[fingerprint] = existing._replace(
+                    count=existing.count + notice.count,
+                    # Concurrent failed sends carry disjoint tallies; add them.
+                    suppressed=existing.suppressed + notice.suppressed,
+                    had_previous=existing.had_previous or notice.had_previous,
+                )
         self._schedule_flush_locked()
 
     def _schedule_flush_locked(self) -> None:
