@@ -7,7 +7,6 @@ from django.urls import reverse
 from django.views.generic import FormView
 
 from coldfront.core.project.utils import check_if_pis_eligible
-from coldfront.core.utils.common import import_from_settings
 from coldfront.core.utils.mail import send_email_template
 from coldfront.plugins.request_forms.forms import SoftwareRequestForm, StatsRequestForm
 
@@ -16,9 +15,6 @@ if "coldfront.plugins.ldap_misc" in settings.INSTALLED_APPS:
 
 logger = logging.getLogger(__name__)
 
-REQUEST_FORMS_EMAILS = import_from_settings("REQUEST_FORMS_EMAILS", {})
-EMAIL_SENDER = import_from_settings("EMAIL_SENDER", "")
-
 
 def get_request_form_recipients(form_name):
     """Return the email recipients configured for a form as a list.
@@ -26,7 +22,7 @@ def get_request_form_recipients(form_name):
     A single email address may be configured as a plain string, but a list is
     the expected format.
     """
-    recipients = REQUEST_FORMS_EMAILS.get(form_name, [])
+    recipients = settings.REQUEST_FORMS_EMAILS.get(form_name, [])
     if isinstance(recipients, str):
         logger.warning(
             f"REQUEST_FORMS_EMAILS['{form_name}'] should be a list of email addresses, got a string. Wrap the value in "

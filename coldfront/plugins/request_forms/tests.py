@@ -42,9 +42,7 @@ urlpatterns = [
 class GetRequestFormRecipientsTestCase(TestCase):
     def test_string_recipient_is_wrapped_in_list(self):
         with (
-            mock.patch(
-                "coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS", {"software_form": "hpc@example.com"}
-            ),
+            self.settings(REQUEST_FORMS_EMAILS={"software_form": "hpc@example.com"}),
             self.assertLogs("coldfront.plugins.request_forms.views", level="WARNING") as logs,
         ):
             self.assertEqual(get_request_form_recipients("software_form"), ["hpc@example.com"])
@@ -53,24 +51,18 @@ class GetRequestFormRecipientsTestCase(TestCase):
 
     def test_list_recipients_are_kept(self):
         with (
-            mock.patch(
-                "coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS",
-                {"software_form": ["hpc1@example.com", "hpc2@example.com"]},
-            ),
+            self.settings(REQUEST_FORMS_EMAILS={"software_form": ["hpc1@example.com", "hpc2@example.com"]}),
             self.assertNoLogs("coldfront.plugins.request_forms.views", level="WARNING"),
         ):
             self.assertEqual(get_request_form_recipients("software_form"), ["hpc1@example.com", "hpc2@example.com"])
 
     def test_empty_recipients_are_filtered(self):
-        with mock.patch(
-            "coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS",
-            {"software_form": "", "stats_form": ["hpc1@example.com", ""]},
-        ):
+        with self.settings(REQUEST_FORMS_EMAILS={"software_form": "", "stats_form": ["hpc1@example.com", ""]}):
             self.assertEqual(get_request_form_recipients("software_form"), [])
             self.assertEqual(get_request_form_recipients("stats_form"), ["hpc1@example.com"])
 
     def test_unknown_form_returns_empty_list(self):
-        with mock.patch("coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS", {}):
+        with self.settings(REQUEST_FORMS_EMAILS={}):
             self.assertEqual(get_request_form_recipients("software_form"), [])
 
 
@@ -81,8 +73,10 @@ class SoftwareRequestViewTestCase(TestCase):
         self.user = User.objects.create_superuser(username="superuser", email="pi@example.com", password="password")
         self.client.force_login(self.user)
 
+    # EMAIL_ENABLED is bound at import time in coldfront.core.utils.mail, so it must be
+    # patched on that module; override_settings would have no effect on it.
     @mock.patch("coldfront.core.utils.mail.EMAIL_ENABLED", True)
-    @mock.patch("coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS", {"software_form": "hpc@example.com"})
+    @override_settings(REQUEST_FORMS_EMAILS={"software_form": "hpc@example.com"})
     def test_software_request_sends_email(self):
         response = self.client.post("/request_forms/software-request", SOFTWARE_REQUEST_DATA)
 
@@ -92,7 +86,7 @@ class SoftwareRequestViewTestCase(TestCase):
         self.assertEqual(mail.outbox[0].from_email, "pi@example.com")
 
     @mock.patch("coldfront.core.utils.mail.EMAIL_ENABLED", False)
-    @mock.patch("coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS", {"software_form": "hpc@example.com"})
+    @override_settings(REQUEST_FORMS_EMAILS={"software_form": "hpc@example.com"})
     def test_software_request_skips_email_when_disabled(self):
         response = self.client.post("/request_forms/software-request", SOFTWARE_REQUEST_DATA)
 
@@ -108,7 +102,7 @@ class StatsRequestViewTestCase(TestCase):
         self.client.force_login(self.user)
 
     @mock.patch("coldfront.core.utils.mail.EMAIL_ENABLED", True)
-    @mock.patch("coldfront.plugins.request_forms.views.REQUEST_FORMS_EMAILS", {"stats_form": "stats@example.com"})
+    @override_settings(REQUEST_FORMS_EMAILS={"stats_form": "stats@example.com"})
     def test_stats_request_sends_email(self):
         response = self.client.post("/request_forms/stats-request", STATS_REQUEST_DATA)
 
