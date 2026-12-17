@@ -1,5 +1,6 @@
 import logging
 
+from django.conf import settings
 from django.db import DatabaseError
 from django.shortcuts import render
 from django.utils.cache import add_never_cache_headers
@@ -18,6 +19,9 @@ class MaintenanceModeMiddleware:
         if not get_maintenance_mode_status():
             return self.get_response(request)
 
+        if path.startswith(settings.STATIC_URL):
+            return self.get_response(request)
+
         try:
             if request.user.is_authenticated and request.user.is_superuser:
                 return self.get_response(request)
@@ -27,8 +31,7 @@ class MaintenanceModeMiddleware:
         if "/admin" in path:
             return self.get_response(request)
 
-        # This allows the cas login to complete
-        if "/user/login" in path:
+        if "/oidc/callback" in path:
             return self.get_response(request)
 
         response = render(request, "maintenance_mode/503.html", status=503)
