@@ -5,4 +5,4 @@ INSTALLED_APPS += [
     "coldfront.plugins.request_forms",
 ]
 
-REQUEST_FORMS_EMAILS = ENV.str("REQUEST_FORMS_EMAILS", default={})
+REQUEST_FORMS_EMAILS = ENV.dict("REQUEST_FORMS_EMAILS", default={})
