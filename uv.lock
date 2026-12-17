@@ -444,6 +444,7 @@ version = "1.7.3"
 source = { directory = "coldfront-custom-resources" }
 dependencies = [
     { name = "coldfront" },
+    { name = "django" },
     { name = "ldap3" },
     { name = "requests" },
 ]
@@ -451,6 +452,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "coldfront", editable = "." },
+    { name = "django", specifier = ">5.2,<6" },
     { name = "ldap3", specifier = ">=2.9,<3.0" },
     { name = "requests", specifier = ">=2.32,<3.0" },
 ]
